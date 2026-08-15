@@ -32,11 +32,13 @@ dart run build_runner build
 - `database/connection/native.dart` — 移动端/桌面端使用 `NativeDatabase`（依赖 `dart:io`）
 - `database/connection/web.dart` — Web 端使用 `WebDatabase` + `DriftWebStorage.indexedDbIfSupported`（不依赖 `dart:io`）
 
-`Records` 表使用 `@DataClassName('ExpenseRecord')` 避免与 Dart 3.0 的 `Record` 类型名冲突。
+`Records` 表使用 `@DataClassName('ExpenseRecord')` 避免与 Dart 3.0 的 `Record` 类型名冲突。`getDailyTotals` 读取当月原始记录后在 Dart 侧按**本地日**聚合（返回键为本地零点时间戳，与前端 `DateTime(y,m,d).millisecondsSinceEpoch` 一致），不要改回按 UTC 日分组的 SQL，否则非 UTC 时区下柱状图键会错位。`AppDatabase.forTesting(QueryExecutor)` 为测试专用构造函数（用内存数据库）。
 
 **导航：** 基于索引的 `IndexedStack` + `NavigationBar`，定义在 `lib/app.dart`。未使用路由包。FAB 通过 `showModalBottomSheet` 打开 `AddRecordSheet`。各类对话框（添加分类、添加预算、编辑账本）也使用底部弹窗。
 
 **Web 部署：** `web/index.html` 加载本地 `sql-wasm.js`（Drift Web 数据库必需）。CDN 版本在国内不稳定，因此本地文件 `web/sql-wasm.js` 和 `web/sql-wasm.wasm` 必须存在。
+
+**sqlite3 hook 配置：** `pubspec.yaml` 的 `hooks.user_defines.sqlite3` 设为 `source: system` + `name_windows: winsqlite3`，让测试的原生资产构建使用 Windows 自带的 `winsqlite3.dll` 而不用从 GitHub 下载。该配置只影响 Dart 原生资产构建（测试），不影响 Web（WASM）与桌面生产构建（`sqlite3_flutter_libs`）。
 
 ## 关键设计模式
 
@@ -48,4 +50,8 @@ dart run build_runner build
 
 ## 测试
 
-目前尚无测试，`test/` 目录为空。
+```bash
+flutter test
+```
+
+测试位于 `test/`：`database/app_database_test.dart`（查询与聚合）、`providers/provider_test.dart`（状态逻辑）、`services/csv_import_service_test.dart`（支付宝/微信导入）、`utils/formatters_test.dart`、`widgets/app_card_test.dart`。使用 `AppDatabase.forTesting(NativeDatabase.memory())` 创建内存数据库，不依赖平台通道。运行测试需要能解析到 sqlite3 原生库（见上文 hook 配置说明）。
