@@ -158,7 +158,11 @@ class CsvImportService {
         }
 
         String type = 'expense';
-        if (typeStr.contains('收入') || typeStr.contains('+')) type = 'income';
+        // 微信「收/支」列取值有 `/收` `/支` 和 `收入` `支出` 两种格式，
+        // 加上 `+`（部分版本金额带 + 号）。只判 `收入` 会把 `/收` 误判为支出。
+        if (typeStr.contains('收入') || typeStr.contains('+') || typeStr.contains('/收')) {
+          type = 'income';
+        }
 
         int categoryId =
             await _getCategoryId(type, categoryIndex >= 0 ? row[categoryIndex] : null);

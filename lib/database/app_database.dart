@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:meta/meta.dart';
 
 import 'connection/native.dart' if (dart.library.html) 'connection/web.dart'
     as connection;
@@ -13,6 +14,10 @@ part 'app_database.g.dart';
 @DriftDatabase(tables: [Categories, Ledgers, Records, Budgets])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(connection.openConnection());
+
+  /// 测试专用：使用外部提供的执行器（如内存数据库）构造实例。
+  @visibleForTesting
+  AppDatabase.forTesting(QueryExecutor executor) : super(executor);
 
   @override
   int get schemaVersion => 3;
@@ -188,18 +193,24 @@ class AppDatabase extends _$AppDatabase {
   Future<Map<int, double>> getDailyTotals(int ledgerId, int year, int month, String type) async {
     final start = DateTime(year, month).millisecondsSinceEpoch;
     final end = DateTime(year, month + 1).millisecondsSinceEpoch;
-    final amountSum = records.amount.sum();
-    final dayExpression = CustomExpression<int>('CAST(${records.date.name} / 86400000 AS INTEGER)');
+    // 读取当月原始记录后按「本地日」在 Dart 侧聚合，返回键与前端
+    // DateTime(year, month, day).millisecondsSinceEpoch（本地零点）一致，
+    // 避免按 UTC 日分组导致时区键错位。月度数据量小，内存聚合开销可忽略。
     final query = selectOnly(records)
-      ..addColumns([dayExpression, amountSum])
+      ..addColumns([records.date, records.amount])
       ..where(records.ledgerId.equals(ledgerId))
       ..where(records.type.equals(type))
       ..where(records.date.isBiggerOrEqualValue(start))
-      ..where(records.date.isSmallerThanValue(end))
-      ..groupBy([dayExpression]);
+      ..where(records.date.isSmallerThanValue(end));
     final rows = await query.get();
-    return {
-      for (final row in rows) (row.read(dayExpression)!) * 86400000: row.read(amountSum) ?? 0.0,
-    };
+    final totals = <int, double>{};
+    for (final row in rows) {
+      final date = DateTime.fromMillisecondsSinceEpoch(row.read(records.date)!);
+      final day = DateTime(date.year, date.month, date.day);
+      final amount = row.read(records.amount) ?? 0.0;
+      totals.update(day.millisecondsSinceEpoch, (v) => v + amount,
+          ifAbsent: () => amount);
+    }
+    return totals;
   }
 }
