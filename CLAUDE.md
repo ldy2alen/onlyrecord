@@ -15,8 +15,9 @@ flutter build web --release
 # 使用 Flutter 开发服务器直接运行（无需额外启动 HTTP 服务器）
 flutter run -d chrome --release
 
-# 用 Python 提供静态文件服务
-cd build/web && python -m http.server 8080
+# 用 Python 提供静态文件服务（需用 tool/serve_web.py：本机 python -m http.server
+# 会把 .js 判为 text/plain，导致 canvaskit 等 ESM 模块加载失败、应用白屏）
+python tool/serve_web.py
 
 # 修改表模型或数据库查询后，重新生成 Drift 代码
 dart run build_runner build

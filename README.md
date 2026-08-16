@@ -49,8 +49,9 @@ flutter build web --release
 # 使用 Flutter 开发服务器直接运行（无需额外启动 HTTP 服务器）
 flutter run -d chrome --release
 
-# 用 Python 提供静态文件服务
-cd build/web && python -m http.server 8080
+# 用 Python 提供静态文件服务（tool/serve_web.py 修正了 .js 的 MIME，
+# python -m http.server 在本机会把 .js 判为 text/plain 导致 canvaskit 白屏）
+python tool/serve_web.py
 
 # 构建 Windows 桌面版
 flutter build windows --release
