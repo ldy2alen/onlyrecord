@@ -50,7 +50,7 @@ OnlyRecord 为 Flutter 记账应用，功能完整（记录、统计、预算、
 **目标**：解决长期升级不丢数据的根本——正式签名 + 版本规范。
 
 ### 签名
-- 用 keytool 生成 `android/app/release-key.jks`（RSA 2048，有效期 100 年，别名胜 release-key）。
+- 用 keytool 生成 `android/app/release-key.jks`（RSA 2048，有效期 30 年，别名胜 release-key）。Android 升级验证的是密钥身份而非证书过期时间，30 年足够；如需要更长，可在 keystore 过期前重新签名发布。
 - 密钥信息写入 `android/key.properties`（`storePassword`、`keyPassword`、`keyAlias`、`storeFile`），**加入 `.gitignore`**。
 - `android/app/build.gradle.kts`：
   - 读取 `key.properties`（不存在则跳过 release 签名配置，保持 debug 签名，便于开发）。
