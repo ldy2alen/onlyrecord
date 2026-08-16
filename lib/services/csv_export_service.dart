@@ -36,7 +36,8 @@ class CsvExportService {
     final csv = const ListToCsvConverter().convert(rows);
     final dir = await getTemporaryDirectory();
     final path = p.join(dir.path, 'onlyrecord-records-${_stamp()}.csv');
-    await File(path).writeAsString(csv);
+    // 前置 UTF-8 BOM：Windows Excel 才能识别为 UTF-8，避免中文乱码
+    await File(path).writeAsString('\uFEFF$csv');
     return path;
   }
 

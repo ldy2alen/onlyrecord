@@ -59,14 +59,40 @@ void main() {
     final service = BackupService(db, databasePath: '${tempDir.path}/src.db');
     final backupPath = await service.createBackup();
 
+    // 备份后再新增一条区分记录（amount=99）：恢复应把当前库整体覆盖回备份内容
+    final ledger = (await db.getDefaultLedger())!;
+    await db.insertRecord(RecordsCompanion.insert(
+      amount: 99,
+      type: 'expense',
+      categoryId: 1,
+      ledgerId: ledger.id,
+      date: DateTime(2026, 5, 11).millisecondsSinceEpoch,
+      createdAt: DateTime(2026, 5, 11).millisecondsSinceEpoch,
+    ));
+
     // restoreFrom 会关闭当前 db 并覆盖 src.db（用测试注入的 databasePath）
     final ok = await service.restoreFrom(File(backupPath));
     expect(ok, isTrue);
 
-    // 重新打开 src.db 验证数据为备份内容
+    // 重新打开 src.db 验证数据已被备份内容覆盖：
+    // 只有备份里的 amount=42，恢复前新增的 amount=99 应被清掉
     final reopened = AppDatabase.forTesting(NativeDatabase(File('${tempDir.path}/src.db')));
     addTearDown(reopened.close);
     final records = await reopened.select(reopened.records).get();
+    expect(records, hasLength(1));
+    expect(records.first.amount, 42);
+  });
+
+  test('restoreFrom 对垃圾文件抛 FormatException 且原库数据完好', () async {
+    final service = BackupService(db, databasePath: '${tempDir.path}/src.db');
+    final garbage = File('${tempDir.path}/garbage.db');
+    await garbage.writeAsString('this is not a database');
+
+    // 垃圾文件无法通过校验：应统一抛 FormatException，而非原始 SqliteException
+    expect(() => service.restoreFrom(garbage), throwsA(isA<FormatException>()));
+
+    // 校验在关闭数据库之前就失败，原库 src.db 保持打开且数据完好
+    final records = await db.select(db.records).get();
     expect(records, hasLength(1));
     expect(records.first.amount, 42);
   });

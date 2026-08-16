@@ -33,8 +33,15 @@ class BackupService {
   /// 用备份文件恢复数据库。返回 true 表示成功（需重启应用生效），
   /// false 表示失败且已回滚。
   Future<bool> restoreFrom(File backupFile) async {
-    // 1. 校验备份文件是有效 SQLite
-    if (!isBackupValid(backupFile.path)) {
+    // 1. 校验备份文件是有效且含 OnlyRecord schema 的 SQLite
+    // （垃圾文件会让 integrity_check 抛原始 SqliteException，统一转为 FormatException）
+    bool valid;
+    try {
+      valid = isBackupValid(backupFile.path);
+    } catch (_) {
+      throw const FormatException('备份文件无效或已损坏');
+    }
+    if (!valid) {
       throw const FormatException('备份文件无效或已损坏');
     }
 

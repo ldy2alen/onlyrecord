@@ -4,7 +4,16 @@ import 'package:sqlite3/sqlite3.dart';
 
 bool isBackupValid(String path) {
   final check = sqlite3.open(path);
-  final ok = check.select('PRAGMA integrity_check').first.values.first == 'ok';
-  check.close();
-  return ok;
+  try {
+    final integrity =
+        check.select('PRAGMA integrity_check').first.values.first == 'ok';
+    if (!integrity) return false;
+    // 校验是 OnlyRecord 的库：必须存在 records 表，否则视为无效备份
+    final hasSchema = check
+        .select("SELECT 1 FROM sqlite_master WHERE type='table' AND name='records'")
+        .isNotEmpty;
+    return hasSchema;
+  } finally {
+    check.close();
+  }
 }
