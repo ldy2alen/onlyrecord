@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   drift: ^2.22.1
+  sqlite3: ^3.3.2
   sqlite3_flutter_libs: ^0.5.28
   provider: ^6.1.2
   fl_chart: ^0.69.2

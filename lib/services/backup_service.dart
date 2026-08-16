@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:sqlite3/sqlite3.dart';
 import '../database/app_database.dart';
 
 class BackupService {
@@ -27,9 +30,52 @@ class BackupService {
     await Share.shareXFiles([XFile(path)], subject: 'OnlyRecord 备份');
   }
 
+  /// 用备份文件恢复数据库。返回 true 表示成功（需重启应用生效），
+  /// false 表示失败且已回滚。
+  Future<bool> restoreFrom(File backupFile) async {
+    // 1. 校验备份文件是有效 SQLite
+    final check = sqlite3.open(backupFile.path);
+    final integrity = check.select('PRAGMA integrity_check').first.values.first;
+    check.close();
+    if (integrity != 'ok') {
+      throw const FormatException('备份文件无效或已损坏');
+    }
+
+    // 2. 当前库备份为回滚点
+    final dbFile = await _databaseFile();
+    final rollback = File('${dbFile.path}.rollback-${DateTime.now().millisecondsSinceEpoch}');
+    if (dbFile.existsSync()) {
+      await dbFile.copy(rollback.path);
+    }
+
+    // 3. 关闭数据库
+    await db.close();
+
+    // 4. 覆盖数据库文件；失败则回滚
+    try {
+      await backupFile.copy(dbFile.path);
+      return true;
+    } catch (e) {
+      if (rollback.existsSync()) {
+        await rollback.copy(dbFile.path);
+      }
+      return false;
+    }
+  }
+
+  Future<File> _databaseFile() async {
+    if (databasePath != null) {
+      return File(databasePath!);
+    }
+    final dir = await getApplicationDocumentsDirectory();
+    return File(p.join(dir.path, 'onlyrecord.db'));
+  }
+
   String _dateStamp() {
     final now = DateTime.now();
-    return '${now.year}-${_two(now.month)}-${_two(now.day)}';
+    return '${now.year}-${_two(now.month)}-${_two(now.day)}-'
+        '${_two(now.hour)}${_two(now.minute)}${_two(now.second)}'
+        '-${now.millisecond.toString().padLeft(3, '0')}';
   }
 
   String _two(int v) => v.toString().padLeft(2, '0');

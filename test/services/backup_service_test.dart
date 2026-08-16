@@ -33,7 +33,10 @@ void main() {
   });
 
   tearDown(() async {
-    await db.close();
+    // restoreFrom 可能已关闭 db，这里容错处理已关闭的连接。
+    try {
+      await db.close();
+    } catch (_) {}
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(pathProviderChannel, null);
     await tempDir.delete(recursive: true);
@@ -50,5 +53,30 @@ void main() {
     final rows = check.select('SELECT COUNT(*) FROM records');
     expect(rows.first.values.first, 1);
     check.close();
+  });
+
+  test('restoreFrom 用备份覆盖当前库，数据一致', () async {
+    final service = BackupService(db, databasePath: '${tempDir.path}/src.db');
+    final backupPath = await service.createBackup();
+
+    // restoreFrom 会关闭当前 db 并覆盖 src.db（用测试注入的 databasePath）
+    final ok = await service.restoreFrom(File(backupPath));
+    expect(ok, isTrue);
+
+    // 重新打开 src.db 验证数据为备份内容
+    final reopened = AppDatabase.forTesting(NativeDatabase(File('${tempDir.path}/src.db')));
+    addTearDown(reopened.close);
+    final records = await reopened.select(reopened.records).get();
+    expect(records, hasLength(1));
+    expect(records.first.amount, 42);
+  });
+
+  test('同一天多次备份文件名不冲突（VACUUM INTO 不覆盖已有文件）', () async {
+    final service = BackupService(db);
+    final first = await service.createBackup();
+    final second = await service.createBackup();
+    expect(first, isNot(second));
+    expect(File(first).existsSync(), isTrue);
+    expect(File(second).existsSync(), isTrue);
   });
 }

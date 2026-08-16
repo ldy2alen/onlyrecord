@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../database/app_database.dart';
@@ -62,7 +65,53 @@ class SettingsScreen extends StatelessWidget {
                 icon: Icons.restore_rounded,
                 title: '从备份恢复',
                 subtitle: '用备份文件替换当前数据',
-                onTap: () {},
+                onTap: resolvedDb == null
+                    ? null
+                    : () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('从备份恢复'),
+                            content: const Text(
+                                '将用备份文件覆盖当前所有数据（先自动备份当前库，失败可回滚）。确定继续？'),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: const Text('取消'),
+                              ),
+                              FilledButton(
+                                onPressed: () => Navigator.pop(ctx, true),
+                                child: const Text('选择备份文件'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirmed != true) return;
+
+                        final result = await FilePicker.platform.pickFiles(
+                          type: FileType.custom,
+                          allowedExtensions: ['db'],
+                        );
+                        final path = result?.files.single.path;
+                        if (path == null) return;
+
+                        try {
+                          final ok =
+                              await BackupService(resolvedDb).restoreFrom(File(path));
+                          if (ok) {
+                            messenger.showSnackBar(const SnackBar(
+                                content: Text('恢复成功，请重启应用生效')));
+                          } else {
+                            messenger.showSnackBar(const SnackBar(
+                                content: Text('恢复失败，已回滚到原数据')));
+                          }
+                        } catch (e) {
+                          messenger.showSnackBar(
+                            SnackBar(content: Text('恢复失败: $e')),
+                          );
+                        }
+                      },
               ),
             ],
           ),
