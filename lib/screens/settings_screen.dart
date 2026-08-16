@@ -1,14 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../database/app_database.dart';
+import '../services/backup_service.dart';
 import '../utils/constants.dart';
 
 class SettingsScreen extends StatelessWidget {
   /// 版本号文本（由调用方注入，便于测试；真实值来自 package_info_plus）
   final String? versionText;
 
-  const SettingsScreen({super.key, this.versionText});
+  /// 测试注入用数据库；缺省从 Provider 解析（真实应用注册了 `Provider<AppDatabase>`）。
+  final AppDatabase? db;
+
+  const SettingsScreen({super.key, this.versionText, this.db});
+
+  /// 懒解析数据库：优先用注入值，否则从 Provider 读取。
+  /// 测试不包裹 Provider 时返回 null（入口不可点，不影响渲染）。
+  AppDatabase? _resolveDb(BuildContext context) {
+    if (db != null) return db;
+    try {
+      return context.read<AppDatabase>();
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final resolvedDb = _resolveDb(context);
     return Scaffold(
       appBar: AppBar(
         title: const Text('设置'),
@@ -24,7 +42,21 @@ class SettingsScreen extends StatelessWidget {
                 icon: Icons.backup_rounded,
                 title: '备份到文件',
                 subtitle: '导出完整数据，可随时恢复',
-                onTap: () {},
+                onTap: resolvedDb == null
+                    ? null
+                    : () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        try {
+                          await BackupService(resolvedDb).shareBackup();
+                          messenger.showSnackBar(
+                            const SnackBar(content: Text('备份已生成并分享')),
+                          );
+                        } catch (e) {
+                          messenger.showSnackBar(
+                            SnackBar(content: Text('备份失败: $e')),
+                          );
+                        }
+                      },
               ),
               _SettingsTile(
                 icon: Icons.restore_rounded,
