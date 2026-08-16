@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../database/app_database.dart';
 import '../services/backup_service.dart';
+import '../services/csv_export_service.dart';
 import '../utils/constants.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -122,7 +123,21 @@ class SettingsScreen extends StatelessWidget {
                 icon: Icons.table_chart_rounded,
                 title: '导出 CSV',
                 subtitle: '导出记录供 Excel 分析',
-                onTap: () {},
+                onTap: resolvedDb == null
+                    ? null
+                    : () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        try {
+                          await CsvExportService(resolvedDb).shareCsv();
+                          messenger.showSnackBar(
+                            const SnackBar(content: Text('CSV 已生成并分享')),
+                          );
+                        } catch (e) {
+                          messenger.showSnackBar(
+                            SnackBar(content: Text('导出失败: $e')),
+                          );
+                        }
+                      },
               ),
             ],
           ),
