@@ -79,4 +79,22 @@ void main() {
     expect(File(first).existsSync(), isTrue);
     expect(File(second).existsSync(), isTrue);
   });
+
+  test('restoreFrom 覆盖失败时返回 false 且原数据不丢', () async {
+    // databasePath 指向父目录不存在的路径：校验通过但覆盖 copy 必然抛错，
+    // 走 catch 分支返回 false；原库 src.db 不受影响。
+    final service =
+        BackupService(db, databasePath: '${tempDir.path}/no-such-dir/db.db');
+    final backupPath = await service.createBackup();
+
+    final ok = await service.restoreFrom(File(backupPath));
+    expect(ok, isFalse);
+
+    // 重新打开 src.db：原数据仍在（未改动/已回滚）
+    final reopened = AppDatabase.forTesting(NativeDatabase(File('${tempDir.path}/src.db')));
+    addTearDown(reopened.close);
+    final records = await reopened.select(reopened.records).get();
+    expect(records, hasLength(1));
+    expect(records.first.amount, 42);
+  });
 }

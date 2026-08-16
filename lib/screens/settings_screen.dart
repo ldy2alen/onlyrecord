@@ -104,7 +104,7 @@ class SettingsScreen extends StatelessWidget {
                                 content: Text('恢复成功，请重启应用生效')));
                           } else {
                             messenger.showSnackBar(const SnackBar(
-                                content: Text('恢复失败，已回滚到原数据')));
+                                content: Text('恢复失败，已回滚到原数据，请重启应用')));
                           }
                         } catch (e) {
                           messenger.showSnackBar(

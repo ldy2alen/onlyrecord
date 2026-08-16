@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:sqlite3/sqlite3.dart';
 import '../database/app_database.dart';
+import 'db_validation.dart' if (dart.library.html) 'db_validation_web.dart';
 
 class BackupService {
   final AppDatabase db;
@@ -34,10 +34,7 @@ class BackupService {
   /// false 表示失败且已回滚。
   Future<bool> restoreFrom(File backupFile) async {
     // 1. 校验备份文件是有效 SQLite
-    final check = sqlite3.open(backupFile.path);
-    final integrity = check.select('PRAGMA integrity_check').first.values.first;
-    check.close();
-    if (integrity != 'ok') {
+    if (!isBackupValid(backupFile.path)) {
       throw const FormatException('备份文件无效或已损坏');
     }
 
