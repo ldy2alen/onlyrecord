@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "com.example.onlyrecord"
-    compileSdk = flutter.compileSdkVersion
+    // file_picker 插件要求 compileSdk >= 36（Flutter 默认值 34 不够）
+    compileSdk = 36
     // ndkVersion = flutter.ndkVersion
 
     compileOptions {
