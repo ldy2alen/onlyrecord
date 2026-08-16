@@ -42,7 +42,8 @@ android {
             //   storePassword 保护，keyPassword 与 storePassword 相同。若 keystore 曾以真正
             //   JKS 格式重新生成且私钥密码不同，需同步更新 key.properties 中的 keyPassword。
             // - storeFile 相对 android/app/ 解析（当前脚本所在目录），而 key.properties 位于
-            //   android/ 下，因此 key.properties 中的 storeFile 需写作 app/release-key.jks。
+            //   android/ 下；因此 key.properties 中的 storeFile 写作 release-key.jks（相对
+            //   android/app/ 解析）。若写作 app/release-key.jks 会解析到 android/app/app/ 而失败。
             create("release") {
                 keyAlias = requireNotNull(keystoreProperties.getProperty("keyAlias")) { "key.properties 缺少 keyAlias" }
                 keyPassword = requireNotNull(keystoreProperties.getProperty("keyPassword")) { "key.properties 缺少 keyPassword" }
