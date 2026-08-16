@@ -3,11 +3,15 @@ import 'screens/home_screen.dart';
 import 'screens/statistics_screen.dart';
 import 'screens/budget_screen.dart';
 import 'screens/ledger_screen.dart';
+import 'screens/settings_screen.dart';
 import 'widgets/add_record_sheet.dart';
 import 'utils/constants.dart';
 
 class OnlyRecordApp extends StatelessWidget {
-  const OnlyRecordApp({super.key});
+  /// 应用版本号（由 main.dart 经 package_info_plus 注入，透传给设置页）。
+  final String? appVersion;
+
+  const OnlyRecordApp({super.key, this.appVersion});
 
   @override
   Widget build(BuildContext context) {
@@ -75,13 +79,16 @@ class OnlyRecordApp extends StatelessWidget {
           }),
         ),
       ),
-      home: const MainScreen(),
+      home: MainScreen(appVersion: appVersion),
     );
   }
 }
 
 class MainScreen extends StatefulWidget {
-  const MainScreen({super.key});
+  /// 透传给设置页的版本号文本。
+  final String? appVersion;
+
+  const MainScreen({super.key, this.appVersion});
 
   @override
   State<MainScreen> createState() => _MainScreenState();
@@ -90,11 +97,12 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   int _currentIndex = 0;
 
-  final List<Widget> _screens = const [
-    HomeScreen(),
-    StatisticsScreen(),
-    BudgetScreen(),
-    LedgerScreen(),
+  late final List<Widget> _screens = [
+    const HomeScreen(),
+    const StatisticsScreen(),
+    const BudgetScreen(),
+    const LedgerScreen(),
+    SettingsScreen(versionText: widget.appVersion),
   ];
 
   void _showAddRecordSheet() {
@@ -132,6 +140,8 @@ class _MainScreenState extends State<MainScreen> {
           NavigationDestination(
               icon: Icon(Icons.account_balance_wallet_rounded), label: '预算'),
           NavigationDestination(icon: Icon(Icons.book_rounded), label: '账本'),
+          NavigationDestination(
+              icon: Icon(Icons.settings_rounded), label: '设置'),
         ],
       ),
     );
