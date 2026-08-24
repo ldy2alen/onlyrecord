@@ -1,8 +1,8 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import '../database/app_database.dart';
 import 'db_validation.dart' if (dart.library.html) 'db_validation_web.dart';
 
@@ -14,20 +14,21 @@ class BackupService {
 
   BackupService(this.db, {this.databasePath});
 
-  /// 生成一致性的 SQLite 备份快照，返回备份文件绝对路径。
+  /// 生成一致性的 SQLite 备份快照到应用可写的临时目录，返回备份文件绝对路径。
+  /// 不能直接向外部存储原始路径 VACUUM（Android 分区存储拦截），
+  /// 因此先在应用私有可写目录生成，再由调用方用系统保存对话框导出。
   Future<String> createBackup() async {
     final dir = await getTemporaryDirectory();
     final stamp = _dateStamp();
     final backupPath = p.join(dir.path, 'onlyrecord-backup-$stamp.db');
-    final escaped = backupPath.replaceAll('"', '""');
-    await db.customStatement('VACUUM INTO "$escaped"');
+    final escaped = backupPath.replaceAll("'", "''");
+    await db.customStatement("VACUUM INTO '$escaped'");
     return backupPath;
   }
 
-  /// 生成备份并调起系统分享。
-  Future<void> shareBackup() async {
-    final path = await createBackup();
-    await Share.shareXFiles([XFile(path)], subject: 'OnlyRecord 备份');
+  /// 读取备份文件的字节，供系统保存对话框导出。
+  Future<Uint8List> readBackupBytes(String path) async {
+    return await File(path).readAsBytes();
   }
 
   /// 用备份文件恢复数据库。返回 true 表示成功（需重启应用生效），

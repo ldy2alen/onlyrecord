@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 import '../database/app_database.dart';
 import '../services/backup_service.dart';
@@ -45,15 +46,34 @@ class SettingsScreen extends StatelessWidget {
               _SettingsTile(
                 icon: Icons.backup_rounded,
                 title: '备份到文件',
-                subtitle: '导出完整数据，可随时恢复',
+                subtitle: '生成备份并选择保存位置',
                 onTap: resolvedDb == null
                     ? null
                     : () async {
                         final messenger = ScaffoldMessenger.of(context);
                         try {
-                          await BackupService(resolvedDb).shareBackup();
+                          final service = BackupService(resolvedDb);
+                          // 1. 在应用可写目录生成备份
+                          final backupPath = await service.createBackup();
+                          final bytes = await service.readBackupBytes(backupPath);
+                          final fileName = p.basename(backupPath);
+                          // 2. 系统保存对话框
+                          final savedPath = await FilePicker.platform.saveFile(
+                            dialogTitle: '保存备份',
+                            fileName: fileName,
+                            type: FileType.custom,
+                            allowedExtensions: ['db'],
+                            bytes: bytes,
+                          );
+                          if (savedPath == null) return; // 用户取消
+
+                          // 3. 桌面端 saveFile 只返回路径、不写文件，需自行写入；
+                          //    Android/iOS 由插件用 bytes 写。
+                          if (!(Platform.isAndroid || Platform.isIOS)) {
+                            await File(savedPath).writeAsBytes(bytes);
+                          }
                           messenger.showSnackBar(
-                            const SnackBar(content: Text('备份已生成并分享')),
+                            SnackBar(content: Text('备份已保存到：$savedPath')),
                           );
                         } catch (e) {
                           messenger.showSnackBar(
@@ -65,39 +85,40 @@ class SettingsScreen extends StatelessWidget {
               _SettingsTile(
                 icon: Icons.restore_rounded,
                 title: '从备份恢复',
-                subtitle: '用备份文件替换当前数据',
+                subtitle: '选择备份文件恢复',
                 onTap: resolvedDb == null
                     ? null
                     : () async {
                         final messenger = ScaffoldMessenger.of(context);
-                        final confirmed = await showDialog<bool>(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: const Text('从备份恢复'),
-                            content: const Text(
-                                '将用备份文件覆盖当前所有数据（先自动备份当前库，失败可回滚）。确定继续？'),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx, false),
-                                child: const Text('取消'),
-                              ),
-                              FilledButton(
-                                onPressed: () => Navigator.pop(ctx, true),
-                                child: const Text('选择备份文件'),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (confirmed != true) return;
-
-                        final result = await FilePicker.platform.pickFiles(
-                          type: FileType.custom,
-                          allowedExtensions: ['db'],
-                        );
-                        final path = result?.files.single.path;
-                        if (path == null) return;
-
                         try {
+                          // 系统打开对话框选备份文件（适当放宽类型，
+                          // Android 上 custom+db 无法匹配 MIME 导致不弹框）
+                          final result = await FilePicker.platform.pickFiles(
+                            type: FileType.any,
+                          );
+                          final path = result?.files.single.path;
+                          if (path == null) return; // 用户取消
+
+                          final confirmed = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: const Text('确认恢复'),
+                              content: Text(
+                                  '将用所选备份文件覆盖当前所有数据（先自动备份当前库，失败可回滚）。\n\n文件：$path'),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: const Text('取消'),
+                                ),
+                                FilledButton(
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  child: const Text('确认恢复'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (confirmed != true) return;
+
                           final ok =
                               await BackupService(resolvedDb).restoreFrom(File(path));
                           if (ok) {
